@@ -1,0 +1,16 @@
+<!-- Paste this <script> into your GitHub Pages index.html (the page that loads the Apps Script app in an iframe) -->
+<script>
+addEventListener("message", e => {
+  if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+  const d = e.data;
+  if (!d || !d.irontrack) return;
+  let token = "";
+  try {
+    if (d.op === "set" && /^\d{10}-[a-f0-9-]{36}$/i.test(d.token || ""))
+      localStorage.setItem("it_token", d.token);
+    if (d.op === "clear") localStorage.removeItem("it_token");
+    if (d.op === "get") token = localStorage.getItem("it_token") || "";
+  } catch (x) {}
+  e.source.postMessage({ id: d.id, token }, e.origin);
+});
+</script>
