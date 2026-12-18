@@ -51,5 +51,22 @@ $("btnOpen").onclick = openApp;
 if (installed) openApp(); else $("install").style.display = "flex";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
+<script>
+// Keeps the IronTrack login on this page (first-party storage) because iPhone Safari
+// wipes storage inside the Google Apps Script iframe.
+addEventListener("message", function (e) {
+  if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+  var d = e.data;
+  if (!d || !d.irontrack) return;
+  var token = "";
+  try {
+    if (d.op === "set" && /^\d{10}-[a-f0-9-]{36}$/i.test(d.token || ""))
+      localStorage.setItem("it_token", d.token);
+    if (d.op === "clear") localStorage.removeItem("it_token");
+    if (d.op === "get") token = localStorage.getItem("it_token") || "";
+  } catch (x) {}
+  e.source.postMessage({ id: d.id, token: token }, e.origin);
+});
+</script>
 </body>
 </html>
