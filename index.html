@@ -28,16 +28,50 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
 </div>
 <iframe id="app" title="IronTrack" hidden></iframe>
 <script>
-// IronTrack Apps Script link
+// IronTrack Apps Script deployment.
 var APP_URL = "https://script.google.com/macros/s/AKfycby8qWvcTW_NdvCG3pUmdZSorC32dCuNyU3GPu-wT2k4yHhZNmDULOx93vhG0sN0Nmbo/exec";
 var $ = function (id) { return document.getElementById(id); };
 var installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 var promptEvent = null;
+var APP_ORIGIN = "https://irontrackmssupport-cmyk.github.io";
+var TOKEN_KEY = "it_token";
+
+/* IMPORTANT: Install the bridge listener BEFORE assigning iframe.src.
+   This prevents the Apps Script page from asking for its saved token
+   before the parent page is ready to answer. */
+addEventListener("message", function (e) {
+  if (e.source !== $("app").contentWindow) return;
+  if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+  var d = e.data;
+  if (!d || d.irontrack !== 1 || typeof d.id !== "string") return;
+
+  var token = "";
+  try {
+    if (d.op === "set") {
+      if (typeof d.token === "string" && /^\d{10}-[a-f0-9-]{36}$/i.test(d.token)) {
+        localStorage.setItem(TOKEN_KEY, d.token);
+      }
+    } else if (d.op === "clear") {
+      localStorage.removeItem(TOKEN_KEY);
+    } else if (d.op === "get") {
+      token = localStorage.getItem(TOKEN_KEY) || "";
+    } else {
+      return;
+    }
+  } catch (err) {
+    // Storage may be disabled; reply with an empty token and let app-local
+    // session recovery or the normal sign-in flow handle it.
+  }
+
+  // The reply originates from this GitHub Pages page, which is the origin
+  // the Apps Script iframe expects in its topCall() response handler.
+  e.source.postMessage({ irontrack: 1, id: d.id, token: token }, e.origin);
+});
 
 function openApp() {
   $("install").style.display = "none";
   $("app").hidden = false;
-  $("app").src = APP_URL;
+  if (!$("app").src) $("app").src = APP_URL;
 }
 addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); promptEvent = e; });
 addEventListener("appinstalled", function () { $("help").textContent = "Installed! Open IronTrack from your home screen."; });
@@ -50,23 +84,6 @@ $("btnInstall").onclick = function () {
 $("btnOpen").onclick = openApp;
 if (installed) openApp(); else $("install").style.display = "flex";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-</script>
-<script>
-// Keeps the IronTrack login on this page (first-party storage) because iPhone Safari
-// wipes storage inside the Google Apps Script iframe.
-addEventListener("message", function (e) {
-  if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
-  var d = e.data;
-  if (!d || !d.irontrack) return;
-  var token = "";
-  try {
-    if (d.op === "set" && /^\d{10}-[a-f0-9-]{36}$/i.test(d.token || ""))
-      localStorage.setItem("it_token", d.token);
-    if (d.op === "clear") localStorage.removeItem("it_token");
-    if (d.op === "get") token = localStorage.getItem("it_token") || "";
-  } catch (x) {}
-  e.source.postMessage({ id: d.id, token: token }, e.origin);
-});
 </script>
 </body>
 </html>
